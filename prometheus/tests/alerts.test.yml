@@ -1,0 +1,119 @@
+# Unit tests for the alerting rules, executed with:
+#   docker run --rm -v "$PWD/prometheus:/etc/prometheus" --entrypoint promtool prom/prometheus:v3.5.0 test rules /etc/prometheus/tests/alerts.test.yml
+# Series values use promtool's expanding notation: 'a+bxN' = start at a, add b, N times.
+
+rule_files:
+  - ../alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  # 1) 10 req/s, 50% of them 5xx -> PENDING after the condition is true, FIRING after 30s.
+  - interval: 5s
+    input_series:
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/fast", status_code="200"}'
+        values: '0+25x40'
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/error", status_code="500"}'
+        values: '0+25x40'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: HighErrorRate
+        exp_alerts: []                      # INACTIVE: not enough samples for rate()
+      - eval_time: 20s
+        alertname: HighErrorRate
+        exp_alerts: []                      # condition true but "for: 30s" not yet satisfied (PENDING)
+      - eval_time: 60s
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: web-app
+            exp_annotations:
+              summary: "High HTTP 5xx error rate on web-app (50%)"
+              description: "More than 5% of web-app requests returned HTTP 5xx over the last minute (current ratio 50%) while the service handled more than 0.5 requests/second."
+              troubleshooting: "1) Grafana \"Web App – RED Overview\": check the 5xx % and status-code panels to see which route is failing. 2) Run `docker compose logs app | grep '\"level\":\"ERROR\"'` and inspect err.message / err.stack. 3) Pick a correlationId from an ERROR log and search for it to see the full request context. 4) Check recent deployments/config changes (ERROR_RATE env var) and dependency health. 5) Mitigate (roll back / disable the failing feature), then confirm the ratio drops below 5%."
+              runbook: "README.md#alert-lifecycle-and-troubleshooting"
+
+  # 2) Low traffic: 100% errors but only 0.2 req/s -> volume guard keeps it INACTIVE.
+  - interval: 5s
+    input_series:
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/error", status_code="500"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # 3) Zero traffic: counters exist but never increase -> no NaN-driven alert.
+  - interval: 5s
+    input_series:
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/fast", status_code="200"}'
+        values: '5x40'
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/error", status_code="500"}'
+        values: '5x40'
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/slow", status_code="200", le="+Inf"}'
+        values: '5x40'
+      - series: 'http_request_duration_seconds_count{job="web-app", method="GET", route="/api/slow", status_code="200"}'
+        values: '5x40'
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: HighErrorRate
+        exp_alerts: []
+      - eval_time: 120s
+        alertname: HighLatency
+        exp_alerts: []
+
+  # 4) Healthy error ratio (2%) at high volume -> stays INACTIVE.
+  - interval: 5s
+    input_series:
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/fast", status_code="200"}'
+        values: '0+49x40'
+      - series: 'http_requests_total{job="web-app", method="GET", route="/api/error", status_code="500"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # 5) All requests take ~800ms at 2 req/s -> HighLatency FIRING after 30s.
+  - interval: 5s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/slow", status_code="200", le="0.5"}'
+        values: '0x40'
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/slow", status_code="200", le="1"}'
+        values: '0+10x40'
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/slow", status_code="200", le="+Inf"}'
+        values: '0+10x40'
+      - series: 'http_request_duration_seconds_count{job="web-app", method="GET", route="/api/slow", status_code="200"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: HighLatency
+        exp_alerts: []                      # PENDING
+      - eval_time: 60s
+        alertname: HighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: web-app
+            exp_annotations:
+              summary: "High p95 latency on web-app (975ms)"
+              description: "The 95th percentile request latency of web-app has exceeded 500ms over the last minute (current p95 975ms) with more than 0.5 requests/second."
+              troubleshooting: "1) Grafana: compare p50/p95/p99 panels and break latency down by route with `histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))`. 2) Check \"Active requests\" for queuing/saturation and process CPU / event-loop lag metrics. 3) Inspect slow requests in logs: `docker compose logs app | grep '\"route\":\"/api/slow\"'` (see duration_ms). 4) Check downstream dependencies and recent changes; scale out or shed load if saturated."
+              runbook: "README.md#alert-lifecycle-and-troubleshooting"
+
+  # 6) Fast traffic (all < 50ms) -> HighLatency stays INACTIVE.
+  - interval: 5s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/fast", status_code="200", le="0.05"}'
+        values: '0+10x40'
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/fast", status_code="200", le="0.5"}'
+        values: '0+10x40'
+      - series: 'http_request_duration_seconds_bucket{job="web-app", method="GET", route="/api/fast", status_code="200", le="+Inf"}'
+        values: '0+10x40'
+      - series: 'http_request_duration_seconds_count{job="web-app", method="GET", route="/api/fast", status_code="200"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: HighLatency
+        exp_alerts: []

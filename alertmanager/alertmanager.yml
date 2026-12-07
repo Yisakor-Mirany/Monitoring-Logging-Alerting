@@ -1,0 +1,24 @@
+# Alertmanager configuration: routes every alert to a LOCAL webhook receiver.
+# No email, Slack, PagerDuty or other third-party credentials are required.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: local-webhook
+  # Group related alerts into one notification to reduce noise.
+  group_by: ['alertname', 'severity']
+  group_wait: 10s        # wait to batch alerts that start together (classroom value; prod ~30s)
+  group_interval: 30s    # wait before notifying about new alerts in an existing group (prod ~5m)
+  repeat_interval: 1h    # re-notify for still-firing alerts (prod ~4h-12h)
+
+# No inhibit_rules are configured on purpose: during the demo both HighErrorRate and
+# HighLatency notifications must reach the webhook so each can be verified independently.
+# In production an inhibition such as "critical suppresses warning for the same service"
+# is a common alert-fatigue control (see README "Production considerations").
+
+receivers:
+  - name: local-webhook
+    webhook_configs:
+      - url: http://alert-receiver:8080/alerts
+        send_resolved: true

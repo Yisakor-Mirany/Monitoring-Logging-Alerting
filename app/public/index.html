@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Observability Demo – Monitoring, Logging &amp; Alerting</title>
+  <!-- Empty favicon so browsers do not generate 404 "unmatched" traffic. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <h1>Observability Demo</h1>
+      <p class="subtitle">Week 08 – Monitoring, Logging &amp; Alerting · Node.js · Pino · Prometheus · Grafana · Alertmanager</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card" aria-labelledby="test-heading">
+      <h2 id="test-heading">Test the endpoints</h2>
+      <p class="hint">Each click sends one request. Watch the structured log line appear in <code>docker compose logs -f app</code>.</p>
+      <div class="button-row">
+        <button type="button" class="btn btn-fast" data-url="/api/fast">GET /api/fast</button>
+        <button type="button" class="btn btn-slow" data-url="/api/slow">GET /api/slow</button>
+        <button type="button" class="btn btn-error" data-url="/api/error">GET /api/error</button>
+        <button type="button" class="btn btn-force" data-url="/api/error?force=true">GET /api/error?force=true</button>
+        <button type="button" class="btn btn-health" data-url="/health">GET /health</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="result-heading" aria-live="polite">
+      <h2 id="result-heading">Last response</h2>
+      <dl class="result-grid">
+        <div><dt>Request</dt><dd id="result-request">–</dd></div>
+        <div><dt>HTTP status</dt><dd><span id="result-status" class="badge">–</span></dd></div>
+        <div><dt>Response time</dt><dd id="result-time">–</dd></div>
+        <div><dt>Correlation ID (X-Request-ID)</dt><dd><code id="result-correlation">–</code></dd></div>
+      </dl>
+      <h3>Response body</h3>
+      <pre id="result-body" class="body-output">Click a button above to send a request.</pre>
+    </section>
+
+    <section class="card" aria-labelledby="history-heading">
+      <h2 id="history-heading">Recent requests</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Time</th><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Duration</th><th scope="col">Correlation ID</th></tr>
+          </thead>
+          <tbody id="history-body">
+            <tr class="empty"><td colspan="5">No requests yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="links-heading">
+      <h2 id="links-heading">Monitoring tools</h2>
+      <ul class="link-list">
+        <li><a id="link-prometheus" href="http://localhost:9090/alerts" target="_blank" rel="noopener noreferrer">Prometheus – alerts &amp; queries</a><span>:9090</span></li>
+        <li><a id="link-grafana" href="http://localhost:3001/d/web-app-observability" target="_blank" rel="noopener noreferrer">Grafana – RED dashboard</a><span>:3001</span></li>
+        <li><a id="link-alertmanager" href="http://localhost:9093" target="_blank" rel="noopener noreferrer">Alertmanager – notifications</a><span>:9093</span></li>
+        <li><a href="/metrics" target="_blank" rel="noopener noreferrer">Raw /metrics endpoint</a><span>:3000</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <p>Synthetic demo service for coursework. Not intended for production use.</p>
+  </footer>
+
+  <script src="/static/main.js"></script>
+</body>
+</html>

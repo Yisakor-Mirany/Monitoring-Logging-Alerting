@@ -1,0 +1,10 @@
+# Keep shell scripts and container/config files with LF endings even on Windows checkouts,
+# otherwise bash fails with "$'\r': command not found".
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.ps1 text eol=crlf
+*.png binary
