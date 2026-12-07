@@ -602,15 +602,3 @@ Observations from those runs:
 * Keep the hardening used here: non-root containers, read-only root filesystem, `cap_drop: ALL`,
   `no-new-privileges`, pinned image versions. Add image scanning, resource limits and `/metrics` exposed only on
   an internal network.
-
-## AI disclosure
-
-This project's initial draft was generated with the help of an AI assistant (**Claude**, by Anthropic), using the
-prompt recorded in [`AI_PROMPTS.md`](AI_PROMPTS.md). The AI wrote the application code, configuration, scripts,
-tests and documentation, and ran the checks listed under
-[QA summary](#qa-summary).
-
-The student is responsible for auditing, running, correcting and verifying the project on their own machine and
-for recording real results in [`QA_CHECKLIST.md`](QA_CHECKLIST.md) and [`TELEMETRY_AUDIT.md`](TELEMETRY_AUDIT.md).
-Those files start with every student-verification field marked pending or **NOT TESTED**. No test results,
-screenshots or audit findings have been invented on the student's behalf.
