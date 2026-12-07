@@ -1,0 +1,15 @@
+{
+  "name": "alert-webhook-receiver",
+  "version": "1.0.0",
+  "description": "Local Alertmanager webhook receiver that records alert notifications as structured JSON logs.",
+  "private": true,
+  "main": "src/server.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.js\""
+  }
+}

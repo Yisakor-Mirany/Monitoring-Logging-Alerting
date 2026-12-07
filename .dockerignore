@@ -1,0 +1,6 @@
+# Root-level ignore file (build contexts are ./app and ./alert-receiver, each with its own .dockerignore).
+**/node_modules
+**/.env
+**/.env.*
+.git
+*.zip

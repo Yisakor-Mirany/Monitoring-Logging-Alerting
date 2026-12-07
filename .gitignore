@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs and runtime artefacts
+*.log
+npm-debug.log*
+coverage/
+.nyc_output/
+
+# Evidence captured locally (commit deliberately if you want it in the repo)
+evidence/tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Build outputs
+dist/
+*.zip

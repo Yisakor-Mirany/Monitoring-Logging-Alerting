@@ -1,0 +1,72 @@
+# Symptom-based alerting rules (what users experience: errors and latency).
+#
+# CLASSROOM NOTE: the 1-minute windows, 30-second "for" durations and low minimum-traffic
+# thresholds are deliberately short so the INACTIVE -> PENDING -> FIRING lifecycle can be
+# observed within a lecture. Production alerts normally use longer windows (5m-1h),
+# multi-window multi-burn-rate SLO alerts and traffic thresholds tuned to real volume.
+
+groups:
+  - name: web-app-symptoms
+    interval: 5s
+    rules:
+      # ------------------------------------------------------------------
+      # HighErrorRate: >5% of requests return HTTP 5xx over a 1m window.
+      # Zero traffic: 0/0 yields NaN (no sample) and the volume guard is
+      # false, so the alert stays INACTIVE instead of producing a false
+      # positive. If no 5xx series exist yet the numerator is empty and
+      # the expression returns nothing, which is also safe.
+      # ------------------------------------------------------------------
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{job="web-app", status_code=~"5.."}[1m]))
+            /
+            sum(rate(http_requests_total{job="web-app"}[1m]))
+          ) > 0.05
+          and
+          sum(rate(http_requests_total{job="web-app"}[1m])) > 0.5
+        for: 30s
+        labels:
+          severity: critical
+          team: web-app
+        annotations:
+          summary: "High HTTP 5xx error rate on web-app ({{ $value | humanizePercentage }})"
+          description: >-
+            More than 5% of web-app requests returned HTTP 5xx over the last minute
+            (current ratio {{ $value | humanizePercentage }}) while the service handled
+            more than 0.5 requests/second.
+          troubleshooting: >-
+            1) Grafana "Web App – RED Overview": check the 5xx % and status-code panels to see which route is failing.
+            2) Run `docker compose logs app | grep '"level":"ERROR"'` and inspect err.message / err.stack.
+            3) Pick a correlationId from an ERROR log and search for it to see the full request context.
+            4) Check recent deployments/config changes (ERROR_RATE env var) and dependency health.
+            5) Mitigate (roll back / disable the failing feature), then confirm the ratio drops below 5%.
+          runbook: "README.md#alert-lifecycle-and-troubleshooting"
+
+      # ------------------------------------------------------------------
+      # HighLatency: p95 latency > 500ms over a 1m window.
+      # histogram_quantile returns NaN when there are no observations, so
+      # zero traffic cannot fire; the volume guard also requires >0.5 rps.
+      # ------------------------------------------------------------------
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="web-app"}[1m]))
+          ) > 0.5
+          and
+          sum(rate(http_request_duration_seconds_count{job="web-app"}[1m])) > 0.5
+        for: 30s
+        labels:
+          severity: warning
+          team: web-app
+        annotations:
+          summary: "High p95 latency on web-app ({{ $value | humanizeDuration }})"
+          description: >-
+            The 95th percentile request latency of web-app has exceeded 500ms over the last
+            minute (current p95 {{ $value | humanizeDuration }}) with more than 0.5 requests/second.
+          troubleshooting: >-
+            1) Grafana: compare p50/p95/p99 panels and break latency down by route with `histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))`.
+            2) Check "Active requests" for queuing/saturation and process CPU / event-loop lag metrics.
+            3) Inspect slow requests in logs: `docker compose logs app | grep '"route":"/api/slow"'` (see duration_ms).
+            4) Check downstream dependencies and recent changes; scale out or shed load if saturated.
+          runbook: "README.md#alert-lifecycle-and-troubleshooting"
